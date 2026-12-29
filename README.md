@@ -2,6 +2,10 @@
 
 可直接部署到 Streamlit Community Cloud 的最小运行版本，主文件为 `src/app.py`。
 
+**永久在线展示站（静态版）**：<https://dakyns.github.io/covid-spatiotemporal-analysis/>
+
+> 完整的 Streamlit 源码与永久展示站一并保存在 GitHub 仓库中；如果只需要发给老师一个随时可打开的链接，直接使用上面的 GitHub Pages 地址。
+
 ## 包含内容
 
 - `src/app.py`：五页交互应用（地图用独立 Plotly HTML iframe 渲染，并提供服务端静态备用图）；
