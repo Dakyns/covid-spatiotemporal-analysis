@@ -1,0 +1,7 @@
+# Streamlit Community Cloud 部署依赖（不安装较重的 geopandas/seaborn/scikit-learn）
+streamlit>=1.56
+plotly>=5.18
+pandas>=2.2
+numpy>=2.0
+matplotlib>=3.8
+statsmodels>=0.14
