@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>传染病时空传播分析与可视化系统 · 在线展示</title>
+  <meta name="description" content="基于 OWID 新冠数据集与世界银行国家指标的疫情时空传播分析、交互世界地图、Holt-Winters 预测评估与动态对比。">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="eyebrow">课程设计 · 传染病时空传播分析与可视化系统</div>
+      <h1>传染病时空传播分析<span>与可视化</span></h1>
+      <p class="hero-sub">
+        基于公开 OWID 新冠数据集与世界银行国家指标，呈现时序趋势、空间扩散、社会/医疗/气候因素关联，
+        以及 Holt-Winters 预测评估。此页面是永久在线展示版，完整 Streamlit 程序与数据处理脚本见 GitHub 仓库。
+      </p>
+      <div class="hero-stats" id="hero-stats" aria-live="polite">
+        <div class="stat skeleton"><div class="value">—</div><div class="label">加载中</div></div>
+        <div class="stat skeleton"><div class="value">—</div><div class="label">加载中</div></div>
+        <div class="stat skeleton"><div class="value">—</div><div class="label">加载中</div></div>
+        <div class="stat skeleton"><div class="value">—</div><div class="label">加载中</div></div>
+      </div>
+      <div class="hero-links">
+        <a class="hero-link" href="data/covid_cleaned.csv.gz" download>下载完整清洗数据（CSV.GZ）</a>
+        <a class="hero-link" href="https://github.com/Dakyns/covid-spatiotemporal-analysis" target="_blank" rel="noopener">GitHub 仓库</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="页面板块">
+    <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="data">① 数据预览</button>
+    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="eda">② EDA 可视化</button>
+    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="map">③ 世界疫情地图</button>
+    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="forecast">④ 预测指标</button>
+    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="dynamic">⑤ 动态预测对比</button>
+  </nav>
+
+  <main>
+    <!-- ============ ① 数据预览 ============ -->
+    <section class="tab-panel active" id="tab-data" role="tabpanel" aria-labelledby="tab-data-title">
+      <div class="panel-head">
+        <div>
+          <span class="section-kicker">DATA PREVIEW</span>
+          <h2 id="tab-data-title">数据预览</h2>
+        </div>
+        <span class="pill">静态快照 · 支持搜索、筛选与分页</span>
+      </div>
+      <p class="lead">
+        在线版提供国家特征表、预测指标表的完整数据，以及每个国家最新一条疫情记录的快照。
+        完整 592,681 行时间序列可下载 CSV.GZ 后在本地使用 Streamlit 程序查看。
+      </p>
+      <div class="card">
+        <div class="subtab-row" id="data-subtabs">
+          <button class="subtab active" type="button" data-subtab="latest">最新疫情快照</button>
+          <button class="subtab" type="button" data-subtab="features">国家特征表</button>
+          <button class="subtab" type="button" data-subtab="forecast">预测指标表</button>
+        </div>
+        <div id="data-controls" class="control-grid" style="margin-top:16px"></div>
+        <div id="data-table" class="table-wrap"><div class="empty-state">正在加载数据表…</div></div>
+        <div id="data-pager" class="pager"></div>
+        <div class="download-row">
+          <a class="btn secondary" href="data/covid_cleaned.csv.gz" download>下载完整清洗数据（约 5.9 MB 压缩）</a>
+          <button class="btn secondary" type="button" id="data-download-current">导出当前筛选结果</button>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>口径说明：</strong>世界银行原始数据只有 2020—2023 年气象指标；人口、GDP、病床等社会医疗特征取自
+        OWID compact 的国家静态字段。气候特征采用 2020 年基准并固定为国家属性，不补齐到 2026 年。
+      </div>
+    </section>
+
+    <!-- ============ ② EDA ============ -->
+    <section class="tab-panel" id="tab-eda" role="tabpanel" aria-labelledby="tab-eda-title">
+      <div class="panel-head">
+        <div>
+          <span class="section-kicker">EXPLORATORY DATA ANALYSIS</span>
+          <h2 id="tab-eda-title">探索性数据分析</h2>
+        </div>
+        <span class="pill">5 张分析图 · 原图可下载</span>
+      </div>
+      <p class="lead">
+        由 <code>03_eda_plot.py</code> 批量生成的时序趋势、日历热力图、相关热力图与社会指标散点图，
+        每张图附中文解读。相关分析仅反映国家横截面关联，不代表因果关系。
+      </p>
+      <div id="eda-gallery" class="eda-list"><div class="empty-state">正在加载图形…</div></div>
+    </section>
+
+    <!-- ============ ③ 世界地图 ============ -->
+    <section class="tab-panel" id="tab-map" role="tabpanel" aria-labelledby="tab-map-title">
+      <div class="panel-head">
+        <div>
+          <span class="section-kicker">SPATIOTEMPORAL MAP</span>
+          <h2 id="tab-map-title">世界疫情地图</h2>
+        </div>
+        <span class="pill">按日筛选 · 对数分级填色</span>
+      </div>
+      <p class="lead">
+        颜色越深表示新增病例数量级越高；灰色为当日无数据或 110m 底图未覆盖的小型岛屿/地区。
+        可拖动日期滑块或点击代表日期，切换“当日新增 / 7 日移动平均”。
+      </p>
+      <div class="card">
+        <div class="control-grid">
+          <div class="control" style="grid-column:span 2">
+            <label for="map-date">日期：<span id="map-date-label" class="mono">加载中</span></label>
+            <input type="range" id="map-date" min="0" max="1" value="0" step="1" disabled>
+            <div class="range-ends"><span id="map-date-min">—</span><span id="map-date-max">—</span></div>
+          </div>
+          <div class="control">
+            <label>地图指标</label>
+            <div class="seg" id="map-metric-buttons">
+              <button type="button" class="active" data-map-metric="new_cases">当日新增病例</button>
+              <button type="button" data-map-metric="new_cases_smoothed">7 日移动平均</button>
+            </div>
+          </div>
+        </div>
+        <div class="preset-row" id="map-presets"></div>
+        <div class="metric-grid" id="map-stats" style="margin:18px 0 8px"></div>
+        <div id="map-status" class="loading-line">正在加载地图数据…</div>
+        <div id="map-chart" class="map-chart" aria-label="世界疫情分级填色地图"></div>
+        <p id="map-interpretation" class="interp"></p>
+        <div class="caption-line">
+          底图：Natural Earth 110m Admin 0 Countries；颜色为 log10(新增病例 + 1) 映射。
+          悬停国家可查看名称和当日病例数；图表右上角工具栏可导出 PNG。
+        </div>
+      </div>
+      <details class="card details-card">
+        <summary>静态地图备用（无需交互脚本也可查看）</summary>
+        <p class="caption-line">
+          若浏览器扩展或显卡驱动影响交互地图显示，可直接查看 04 脚本批量生成的静态分级填色图，
+          同样支持下载。
+        </p>
+        <div id="map-fallback-gallery" class="gallery-grid"></div>
+      </details>
+    </section>
+
+    <!-- ============ ④ 预测指标 ============ -->
+    <section class="tab-panel" id="tab-forecast" role="tabpanel" aria-labelledby="tab-forecast-title">
+      <div class="panel-head">
+        <div>
+          <span class="section-kicker">FORECAST EVALUATION</span>
+          <h2 id="tab-forecast-title">预测指标汇总</h2>
+        </div>
+        <span class="pill">Holt-Winters · 最后 14 天评估</span>
+      </div>
+      <p class="lead">
+        05 脚本对 237 个国家逐一拟合 Holt-Winters（加法趋势 + 加法季节，周期 7），
+        在最后 14 天上计算 MAE 与 MAPE。MAPE 为空表示测试期真实新增为 0，无法计算相对误差。
+      </p>
+      <div class="metric-grid" id="forecast-stats"></div>
+      <div class="notice" style="margin-top:16px">
+        <strong>怎么读：</strong>MAPE 只对测试期真实新增大于 0 的国家有效；MAPE 很大常来自病例量小或接近 0 的序列。
+        MAE 与病例量级同单位，大型国家的绝对误差往往更大，应结合二者判断。
+      </div>
+      <div class="card" style="margin-top:18px">
+        <h3>MAPE 四档分布</h3>
+        <div id="forecast-tier-bars" class="tier-bars"></div>
+      </div>
+      <div class="card">
+        <div id="forecast-controls" class="control-grid"></div>
+        <div id="forecast-table" class="table-wrap"><div class="empty-state">正在加载预测指标…</div></div>
+        <div id="forecast-pager" class="pager"></div>
+        <div class="download-row">
+          <button class="btn secondary" type="button" id="forecast-download">下载当前筛选结果 CSV</button>
+          <a class="btn secondary" href="data/forecast_mae_result.csv" download>下载完整预测指标</a>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>模型说明：</strong>预测模型只使用各国 <code>new_cases</code> 单变量时间序列，不使用 GDP、病床等横截面特征；
+        这些特征用于 02—03 的探索性相关分析与地图展示。Holt-Winters 加法模型在低病例序列上可能给出负预测值，
+        这里保留原计算结果，忠实呈现 06 脚本的输出。
+      </div>
+    </section>
+
+    <!-- ============ ⑤ 动态预测 ============ -->
+    <section class="tab-panel" id="tab-dynamic" role="tabpanel" aria-labelledby="tab-dynamic-title">
+      <div class="panel-head">
+        <div>
+          <span class="section-kicker">DYNAMIC FORECAST COMPARISON</span>
+          <h2 id="tab-dynamic-title">动态预测对比</h2>
+        </div>
+        <span class="pill">按 MAPE 四档随机抽样四国</span>
+      </div>
+      <p class="lead">
+        按 <code>&lt;10%（优秀）</code>、<code>10%~30%（良好）</code>、<code>30%~100%（较差）</code>、
+        <code>≥100%（很差）</code> 四个误差等级各随机抽 1 个国家，现场绘制 2×2 真实值 vs 预测对比图。
+        每次点击都会重新随机抽样。在线版使用 06 的同一预测函数预先算好每个国家的预测序列，
+        随机抽样与绘图在浏览器中实时完成。
+      </p>
+      <div class="action-row">
+        <button class="btn primary" type="button" id="dynamic-refresh">重新随机分层抽样并生成 2×2 对比图</button>
+        <span id="dynamic-timestamp" class="caption-line"></span>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div id="dynamic-table" class="table-wrap"><div class="empty-state">首次打开本板块时自动生成…</div></div>
+      </div>
+      <div class="dynamic-grid" id="dynamic-grid"></div>
+      <p class="interp">
+        蓝色为测试集最近 14 天真实新增病例，红色为模型预测值。不同国家的病例量级差异很大，
+        请结合各自纵轴刻度与 MAPE 阅读。图中保留模型可能产生的负预测值。
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>传染病时空传播分析与可视化系统</strong>
+        <p>永久在线展示版 · 在浏览器中实时交互 · 数据更新于 <span id="site-updated">—</span></p>
+      </div>
+      <div class="footer-note">
+        <p>完整 Streamlit 应用代码、部署包与数据口径说明见 GitHub 仓库；在线版为静态展示，完整逐行筛选与实时模型重算请运行本地 Streamlit 应用。</p>
+      </div>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="noscript">本页面需要启用 JavaScript 才能使用交互地图、数据表与动态预测图。可以下载
+      <a href="data/covid_cleaned.csv.gz">清洗数据</a> 或查看 EDA 图片。
+    </div>
+  </noscript>
+
+  <script src="assets/vendor/plotly.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
